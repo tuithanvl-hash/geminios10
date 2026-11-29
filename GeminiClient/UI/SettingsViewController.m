@@ -28,7 +28,7 @@
     CGFloat w = CGRectGetWidth(self.view.bounds);
     CGFloat y = 18.0;
 
-    UIButton *appBtn = [self makeRowBtnFrame:CGRectMake(16, y, w - 32, 54) title:@"Appearance" subtitle:@"" action:@selector(openAppearance)];
+    UIButton *appBtn = [self makeRowBtnFrame:CGRectMake(16, y, w - 32, 54) title:@"Appearance" subtitle:[ChatStore themeMode] action:@selector(openAppearance)];
     [self.view addSubview:appBtn];
     y += 66.0;
 

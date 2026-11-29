@@ -1,15 +1,15 @@
 #import "ChatStore.h"
 
-static NSString * const kApiKeyPref = @"gemini_v4_api_key";
-static NSString * const kModelPref = @"gemini_v4_model";
-static NSString * const kInstructionsPref = @"gemini_v4_instructions";
-static NSString * const kThemeModePref = @"gemini_v4_theme_mode";
-static NSString * const kAutoThemePref = @"gemini_v4_auto_theme";
-static NSString * const kAccentPref = @"gemini_v4_accent";
-static NSString * const kChatThemePref = @"gemini_v4_chat_theme";
-static NSString * const kIconStylePref = @"gemini_v4_icon_style";
-static NSString * const kChatsPref = @"gemini_v4_chats";
-static NSString * const kActiveIdPref = @"gemini_v4_active_id";
+static NSString * const kApiKeyPref = @"gemini_v5_api_key";
+static NSString * const kModelPref = @"gemini_v5_model";
+static NSString * const kInstructionsPref = @"gemini_v5_instructions";
+static NSString * const kThemeModePref = @"gemini_v5_theme_mode";
+static NSString * const kAutoThemePref = @"gemini_v5_auto_theme";
+static NSString * const kAccentPref = @"gemini_v5_accent";
+static NSString * const kChatThemePref = @"gemini_v5_chat_theme";
+static NSString * const kIconStylePref = @"gemini_v5_icon_style";
+static NSString * const kChatsPref = @"gemini_v5_chats";
+static NSString * const kActiveIdPref = @"gemini_v5_active_id";
 
 @implementation ChatStore
 
@@ -88,11 +88,11 @@ static NSString * const kActiveIdPref = @"gemini_v4_active_id";
 
 + (NSString *)appIconStyle {
     NSString *s = [[self ud] stringForKey:kIconStylePref];
-    return (s.length > 0) ? s : @"Default · Light";
+    return (s.length > 0) ? s : @"Harmony Bolt · R/Y/B";
 }
 
 + (void)setAppIconStyle:(NSString *)iconStyle {
-    [[self ud] setObject:(iconStyle.length > 0 ? iconStyle : @"Default · Light") forKey:kIconStylePref];
+    [[self ud] setObject:(iconStyle.length > 0 ? iconStyle : @"Harmony Bolt · R/Y/B") forKey:kIconStylePref];
     [[self ud] synchronize];
 }
 

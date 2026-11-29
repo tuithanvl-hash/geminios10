@@ -256,7 +256,7 @@
 }
 
 - (void)cycleIconStyle {
-    NSArray *arr = @[@"Default · Light", @"Default · Dark", @"Emerald · Flat"];
+    NSArray *arr = @[@"Harmony Bolt · R/Y/B", @"Default · Dark", @"Emerald · Flat"];
     NSInteger idx = ([arr indexOfObject:[ChatStore appIconStyle]] + 1) % arr.count;
     [ChatStore setAppIconStyle:arr[idx]];
     [self refreshChecks];

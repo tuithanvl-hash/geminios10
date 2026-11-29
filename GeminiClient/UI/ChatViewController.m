@@ -14,8 +14,10 @@
 
 @property (nonatomic, strong) UIView *bgPatternView;
 @property (nonatomic, strong) UIButton *menuBtn;
+@property (nonatomic, strong) UIButton *themeToggleBtn;
 @property (nonatomic, strong) UIButton *composeBtn;
 @property (nonatomic, strong) UIView *heroCard;
+@property (nonatomic, strong) UIImageView *heroBoltImgView;
 @property (nonatomic, strong) UILabel *greetingLabel;
 @property (nonatomic, strong) UILabel *subGreetingLabel;
 @property (nonatomic, strong) UITableView *chatTableView;
@@ -62,9 +64,14 @@
 
     [self buildMainScreen];
     [self buildDrawer];
+    [self updateTimeGreeting];
     [self applyVisualTheme];
     [self layoutAll];
     [self refreshChatContent];
+
+    UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleOutsideTap:)];
+    dismissTap.cancelsTouchesInView = NO;
+    [self.view addGestureRecognizer:dismissTap];
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillChangeFrameNotification object:nil];
 }
@@ -73,23 +80,68 @@
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (void)handleOutsideTap:(UITapGestureRecognizer *)tap {
+    if ([self.promptView isFirstResponder]) {
+        CGPoint pt = [tap locationInView:self.composerCard];
+        if (!CGRectContainsPoint(self.composerCard.bounds, pt)) {
+            [self.promptView resignFirstResponder];
+        }
+    }
+    if ([self.searchField isFirstResponder]) {
+        CGPoint pt = [tap locationInView:self.searchField];
+        if (!CGRectContainsPoint(self.searchField.bounds, pt)) {
+            [self.searchField resignFirstResponder];
+        }
+    }
+}
+
+- (NSString *)currentTimeGreetingText {
+    NSInteger hour = [[NSCalendar currentCalendar] component:NSCalendarUnitHour fromDate:[NSDate date]];
+    if (hour >= 5 && hour < 12) {
+        return @"Good morning";
+    } else if (hour >= 12 && hour < 18) {
+        return @"Good afternoon";
+    } else {
+        return @"Good evening";
+    }
+}
+
+- (void)updateTimeGreeting {
+    self.greetingLabel.text = [self currentTimeGreetingText];
+}
+
+- (UIImage *)loadHarmonyBoltImage {
+    NSString *p = [[NSBundle mainBundle] pathForResource:@"harmony_bolt" ofType:@"png"];
+    if (p.length > 0) {
+        UIImage *im = [UIImage imageWithContentsOfFile:p];
+        if (im) return im;
+    }
+    return nil;
+}
+
 - (void)buildMainScreen {
     self.bgPatternView = [[UIView alloc] initWithFrame:self.view.bounds];
     self.bgPatternView.userInteractionEnabled = NO;
     [self.view addSubview:self.bgPatternView];
 
+    // Background pattern uses 4-point star motifs (removed previous lightning bolt background pattern)
     for (int r = 0; r < 8; r++) {
         for (int c = 0; c < 4; c++) {
-            UIView *star = [[UIView alloc] initWithFrame:CGRectMake(25 + c * 105, 85 + r * 105, 38, 38)];
-            star.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.035];
-            star.layer.cornerRadius = 19.0;
-            star.tag = 7000 + r * 4 + c;
-            [self.bgPatternView addSubview:star];
+            UILabel *starGlyph = [[UILabel alloc] initWithFrame:CGRectMake(25 + c * 105, 85 + r * 105, 38, 38)];
+            starGlyph.text = @"✦";
+            starGlyph.textAlignment = NSTextAlignmentCenter;
+            starGlyph.font = [UIFont systemFontOfSize:24];
+            starGlyph.textColor = [UIColor colorWithWhite:1.0 alpha:0.045];
+            starGlyph.tag = 7000 + r * 4 + c;
+            [self.bgPatternView addSubview:starGlyph];
         }
     }
 
     self.menuBtn = [self makeCircleIconButton:@"☰" action:@selector(toggleDrawer)];
     [self.view addSubview:self.menuBtn];
+
+    self.themeToggleBtn = [self makeCircleIconButton:@"☀" action:@selector(quickToggleLightDark)];
+    [self.view addSubview:self.themeToggleBtn];
 
     self.composeBtn = [self makeCircleIconButton:@"✎" action:@selector(newChatTapped)];
     [self.view addSubview:self.composeBtn];
@@ -97,22 +149,23 @@
     self.heroCard = [[UIView alloc] initWithFrame:CGRectZero];
     [self.view addSubview:self.heroCard];
 
-    UIView *iconSquare = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 74, 74)];
-    iconSquare.backgroundColor = [UIColor colorWithWhite:0.93 alpha:1.0];
-    iconSquare.layer.cornerRadius = 18.0;
+    UIView *iconSquare = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 78, 78)];
+    iconSquare.backgroundColor = [UIColor colorWithWhite:0.95 alpha:1.0];
+    iconSquare.layer.cornerRadius = 20.0;
+    iconSquare.layer.shadowColor = [UIColor blackColor].CGColor;
+    iconSquare.layer.shadowOpacity = 0.22;
+    iconSquare.layer.shadowRadius = 8.0;
+    iconSquare.layer.shadowOffset = CGSizeMake(0, 4);
     iconSquare.tag = 101;
     [self.heroCard addSubview:iconSquare];
 
-    for (int i = 0; i < 6; i++) {
-        UIView *ray = [[UIView alloc] initWithFrame:CGRectMake(35, 11, 4, 52)];
-        ray.backgroundColor = (i % 2 == 0) ? [UIColor colorWithRed:0.20 green:0.78 blue:0.45 alpha:1.0]
-                                             : [UIColor colorWithRed:0.95 green:0.55 blue:0.15 alpha:1.0];
-        ray.transform = CGAffineTransformMakeRotation(i * (M_PI / 6.0));
-        [iconSquare addSubview:ray];
-    }
+    self.heroBoltImgView = [[UIImageView alloc] initWithFrame:CGRectMake(7, 7, 64, 64)];
+    self.heroBoltImgView.contentMode = UIViewContentModeScaleAspectFit;
+    self.heroBoltImgView.image = [self loadHarmonyBoltImage];
+    [iconSquare addSubview:self.heroBoltImgView];
 
     self.greetingLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    self.greetingLabel.text = @"Good evening";
+    self.greetingLabel.text = [self currentTimeGreetingText];
     self.greetingLabel.font = [UIFont fontWithName:@"Georgia-Bold" size:32] ?: [UIFont boldSystemFontOfSize:32];
     self.greetingLabel.textAlignment = NSTextAlignmentCenter;
     [self.heroCard addSubview:self.greetingLabel];
@@ -294,6 +347,15 @@
     return [[ChatStore themeMode] isEqualToString:@"dark"];
 }
 
+- (void)quickToggleLightDark {
+    [ChatStore setAutoTheme:NO];
+    BOOL nextDark = ![self isDarkActive];
+    [ChatStore setThemeMode:(nextDark ? @"dark" : @"light")];
+    [self applyVisualTheme];
+    [self.chatTableView reloadData];
+    [self.historyTableView reloadData];
+}
+
 - (void)applyVisualTheme {
     BOOL dark = [self isDarkActive];
     UIColor *bgCol = dark ? [UIColor colorWithRed:0.05 green:0.15 blue:0.14 alpha:1.0]
@@ -304,10 +366,19 @@
                             : [UIColor colorWithRed:0.11 green:0.49 blue:0.42 alpha:1.0];
     UIColor *accent = [UIColor colorWithRed:0.20 green:0.84 blue:0.55 alpha:1.0];
 
+    [self updateTimeGreeting];
+    [self.themeToggleBtn setTitle:(dark ? @"☀" : @"🌙") forState:UIControlStateNormal];
+
     self.view.backgroundColor = bgCol;
     self.bgPatternView.backgroundColor = bgCol;
 
-    NSArray *topBtns = @[self.menuBtn, self.composeBtn, self.drawerMenuBtn, self.drawerComposeBtn];
+    for (UIView *sub in self.bgPatternView.subviews) {
+        if ([sub isKindOfClass:[UILabel class]]) {
+            ((UILabel *)sub).textColor = [UIColor colorWithWhite:(dark ? 1.0 : 1.0) alpha:(dark ? 0.045 : 0.08)];
+        }
+    }
+
+    NSArray *topBtns = @[self.menuBtn, self.themeToggleBtn, self.composeBtn, self.drawerMenuBtn, self.drawerComposeBtn];
     for (UIButton *b in topBtns) {
         b.backgroundColor = cardCol;
         b.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
@@ -359,6 +430,7 @@
 
     self.bgPatternView.frame = CGRectMake(0, 0, w, h);
     self.menuBtn.frame = CGRectMake(16, topPad, 44, 44);
+    self.themeToggleBtn.frame = CGRectMake(w - 108, topPad, 44, 44);
     self.composeBtn.frame = CGRectMake(w - 60, topPad, 44, 44);
 
     BOOL hasAtt = (self.pendingImage != nil);
@@ -394,12 +466,12 @@
     self.chatTableView.frame = CGRectMake(0, contentTop, w, contentH);
 
     CGFloat heroW = MIN(340.0, w - 32.0);
-    CGFloat heroH = 162.0;
+    CGFloat heroH = 166.0;
     CGFloat heroY = contentTop + MAX(16.0, (contentH - heroH) * 0.36);
     self.heroCard.frame = CGRectMake((w - heroW) * 0.5, heroY, heroW, heroH);
-    [self.heroCard viewWithTag:101].frame = CGRectMake((heroW - 74.0) * 0.5, 0, 74, 74);
-    self.greetingLabel.frame = CGRectMake(0, 84, heroW, 38);
-    self.subGreetingLabel.frame = CGRectMake(0, 126, heroW, 24);
+    [self.heroCard viewWithTag:101].frame = CGRectMake((heroW - 78.0) * 0.5, 0, 78, 78);
+    self.greetingLabel.frame = CGRectMake(0, 88, heroW, 38);
+    self.subGreetingLabel.frame = CGRectMake(0, 130, heroW, 24);
 
     CGFloat drawerW = MIN(312.0, w * 0.80);
     self.drawerDimView.frame = CGRectMake(0, 0, w, h);
@@ -439,6 +511,7 @@
 }
 
 - (void)refreshChatContent {
+    [self updateTimeGreeting];
     NSMutableDictionary *cur = [self currentChat];
     NSArray *msgs = cur[@"messages"];
     BOOL hasMsgs = (msgs.count > 0);
@@ -622,6 +695,7 @@
 
 - (void)sendTapped {
     if (self.sending) return;
+    [self.promptView resignFirstResponder];
     NSString *text = [self.promptView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     BOOL hasImg = (self.pendingImageName.length > 0);
     if (text.length == 0 && !hasImg) return;
@@ -739,7 +813,7 @@
         return cell;
     }
 
-    static NSString *cid = @"ChatMsgCellV4";
+    static NSString *cid = @"ChatMsgCellV5";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cid];
     UIView *bubbleBox = nil;
     UIImageView *imgView = nil;

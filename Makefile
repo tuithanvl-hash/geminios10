@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 IPA_OUT ?= $(CURDIR)/GeminiNative-RealDevice.ipa
 APP_NAME ?= GeminiNative
-WORK_DIR ?= /tmp/GeminiNativeV4Build
+WORK_DIR ?= /tmp/GeminiNativeV5Build
 
 ipa:
 	rm -rf "$(WORK_DIR)" "$(IPA_OUT)"
@@ -23,7 +23,10 @@ ipa:
 	  -framework Foundation -framework UIKit \
 	  -o "$(WORK_DIR)/Payload/$(APP_NAME).app/$(APP_NAME)"
 	cp "GeminiClient/App/Info.plist" "$(WORK_DIR)/Payload/$(APP_NAME).app/Info.plist"
+	cp "GeminiClient/App/harmony_bolt.png" "$(WORK_DIR)/Payload/$(APP_NAME).app/harmony_bolt.png"
+	cp "GeminiClient/Assets.xcassets/AppIcon.appiconset/Icon-1024.png" "$(WORK_DIR)/Payload/$(APP_NAME).app/Icon-1024.png"
 	/usr/libexec/PlistBuddy -c "Set :CFBundleExecutable $(APP_NAME)" "$(WORK_DIR)/Payload/$(APP_NAME).app/Info.plist"
+	/usr/libexec/PlistBuddy -c "Set :CFBundleIconName AppIcon" "$(WORK_DIR)/Payload/$(APP_NAME).app/Info.plist" 2>/dev/null || true
 	(cd "$(WORK_DIR)" && zip -qry "$(IPA_OUT)" Payload)
 	@echo "Xuat thanh cong: $(IPA_OUT)"
 
