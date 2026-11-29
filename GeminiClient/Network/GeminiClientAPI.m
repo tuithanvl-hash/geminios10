@@ -10,7 +10,7 @@
     if (cleanKey.length == 0) {
         NSError *err = [NSError errorWithDomain:@"GeminiClientError"
                                            code:401
-                                       userInfo:@{NSLocalizedDescriptionKey: @"Chua dan API Key. Hay bam Cai dat de dan API Key."}];
+                                       userInfo:@{NSLocalizedDescriptionKey: @"Chưa dán API Key. Hãy bấm API Key để cấu hình."}];
         if (completion) completion(nil, err);
         return;
     }
@@ -54,7 +54,7 @@
                 return;
             }
             if (!data) {
-                NSError *emptyErr = [NSError errorWithDomain:@"GeminiClientError" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Khong nhan duoc du lieu tu may chu."}];
+                NSError *emptyErr = [NSError errorWithDomain:@"GeminiClientError" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Không nhận được dữ liệu từ máy chủ."}];
                 if (completion) completion(nil, emptyErr);
                 return;
             }
@@ -62,7 +62,7 @@
             NSError *parseErr = nil;
             id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:&parseErr];
             if (![json isKindOfClass:[NSDictionary class]]) {
-                if (completion) completion(nil, parseErr ?: [NSError errorWithDomain:@"GeminiClientError" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Phan hoi JSON khong hop le."}]);
+                if (completion) completion(nil, parseErr ?: [NSError errorWithDomain:@"GeminiClientError" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Phản hồi JSON không hợp lệ."}]);
                 return;
             }
 
@@ -95,7 +95,7 @@
 
             NSString *finalText = [replyText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
             if (completion) {
-                completion(finalText.length > 0 ? finalText : @"Khong co noi dung phan hoi.", nil);
+                completion(finalText.length > 0 ? finalText : @"Không có nội dung phản hồi.", nil);
             }
         });
     }];

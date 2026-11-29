@@ -68,7 +68,7 @@ static NSString * const kActiveIdPref = @"gemini_native_active_id_v1";
     NSString *cid = [NSString stringWithFormat:@"chat_%ld_%u", (long)[[NSDate date] timeIntervalSince1970], arc4random_uniform(9000) + 1000];
     return [@{
         @"id": cid,
-        @"title": @"Tro chuyen moi",
+        @"title": @"Trò chuyện mới",
         @"messages": [NSMutableArray array]
     } mutableCopy];
 }

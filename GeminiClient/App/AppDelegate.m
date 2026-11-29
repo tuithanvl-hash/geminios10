@@ -12,6 +12,10 @@
     nav.navigationBar.translucent = NO;
     nav.navigationBar.barTintColor = [UIColor colorWithRed:0.97 green:0.97 blue:0.97 alpha:1.0];
     nav.navigationBar.tintColor = [UIColor colorWithRed:0.0 green:0.48 blue:1.0 alpha:1.0];
+    nav.navigationBar.titleTextAttributes = @{
+        NSForegroundColorAttributeName: [UIColor blackColor],
+        NSFontAttributeName: [UIFont boldSystemFontOfSize:17.0]
+    };
 
     self.window.rootViewController = nav;
     [self.window makeKeyAndVisible];
