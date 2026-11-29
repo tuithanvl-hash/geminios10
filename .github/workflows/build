@@ -1,0 +1,22 @@
+name: Build Native Gemini iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-native-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build Real Device IPA (arm64 iphoneos)
+        run: make ipa IPA_OUT=$GITHUB_WORKSPACE/GeminiNative-RealDevice.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeminiNative-RealDevice-IPA
+          path: GeminiNative-RealDevice.ipa
