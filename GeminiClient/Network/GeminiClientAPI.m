@@ -10,30 +10,26 @@
     if (cleanKey.length == 0) {
         NSError *err = [NSError errorWithDomain:@"GeminiClientError"
                                            code:401
-                                       userInfo:@{NSLocalizedDescriptionKey: @"Chưa dán API Key. Hãy bấm API Key để cấu hình."}];
+                                       userInfo:@{NSLocalizedDescriptionKey: @"Chưa dán API Key. Vào Settings để dán Gemini API Key."}];
         if (completion) completion(nil, err);
         return;
     }
 
-    NSString *cleanModel = (model.length > 0) ? model : @"gemini-2.5-flash";
+    NSString *cleanModel = (model.length > 0) ? model : @"gemini-2.5-flash-lite";
     NSString *encodedModel = [cleanModel stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLPathAllowedCharacterSet]];
     NSString *encodedKey = [cleanKey stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-    NSString *urlString = [NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent?key=%@", encodedModel, encodedKey];
-    NSURL *url = [NSURL URLWithString:urlString];
+    NSString *urlStr = [NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent?key=%@", encodedModel, encodedKey];
+    NSURL *url = [NSURL URLWithString:urlStr];
 
     NSMutableArray *contents = [NSMutableArray arrayWithCapacity:messages.count];
     for (NSDictionary *m in messages) {
         NSString *role = [m[@"role"] isEqualToString:@"assistant"] ? @"model" : @"user";
         NSString *text = m[@"text"] ?: @"";
-        [contents addObject:@{
-            @"role": role,
-            @"parts": @[ @{ @"text": text } ]
-        }];
+        [contents addObject:@{ @"role": role, @"parts": @[ @{ @"text": text } ] }];
     }
 
-    NSDictionary *payload = @{ @"contents": contents };
     NSError *jsonErr = nil;
-    NSData *bodyData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&jsonErr];
+    NSData *bodyData = [NSJSONSerialization dataWithJSONObject:@{ @"contents": contents } options:0 error:&jsonErr];
     if (!bodyData) {
         if (completion) completion(nil, jsonErr);
         return;
@@ -44,9 +40,7 @@
     [req setValue:@"application/json; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
     [req setHTTPBody:bodyData];
 
-    NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration defaultSessionConfiguration];
-    NSURLSession *session = [NSURLSession sessionWithConfiguration:cfg];
-
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:[NSURLSessionConfiguration defaultSessionConfiguration]];
     NSURLSessionDataTask *task = [session dataTaskWithRequest:req completionHandler:^(NSData * _Nullable data, NSURLResponse * _Nullable response, NSError * _Nullable error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (error) {
@@ -54,52 +48,38 @@
                 return;
             }
             if (!data) {
-                NSError *emptyErr = [NSError errorWithDomain:@"GeminiClientError" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Không nhận được dữ liệu từ máy chủ."}];
-                if (completion) completion(nil, emptyErr);
+                if (completion) completion(nil, [NSError errorWithDomain:@"GeminiClientError" code:-1 userInfo:@{NSLocalizedDescriptionKey: @"Không nhận được dữ liệu."}]);
                 return;
             }
-
             NSError *parseErr = nil;
             id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:&parseErr];
             if (![json isKindOfClass:[NSDictionary class]]) {
-                if (completion) completion(nil, parseErr ?: [NSError errorWithDomain:@"GeminiClientError" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"Phản hồi JSON không hợp lệ."}]);
+                if (completion) completion(nil, parseErr ?: [NSError errorWithDomain:@"GeminiClientError" code:-2 userInfo:@{NSLocalizedDescriptionKey: @"JSON không hợp lệ."}]);
                 return;
             }
-
             NSDictionary *dict = (NSDictionary *)json;
             NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)response;
             if (httpResp.statusCode < 200 || httpResp.statusCode >= 300 || dict[@"error"]) {
-                NSString *apiMsg = dict[@"error"][@"message"];
-                if (![apiMsg isKindOfClass:[NSString class]] || apiMsg.length == 0) {
-                    apiMsg = [NSString stringWithFormat:@"HTTP %ld", (long)httpResp.statusCode];
-                }
-                NSError *httpErr = [NSError errorWithDomain:@"GeminiClientError" code:httpResp.statusCode userInfo:@{NSLocalizedDescriptionKey: apiMsg}];
-                if (completion) completion(nil, httpErr);
+                NSString *msg = dict[@"error"][@"message"] ?: [NSString stringWithFormat:@"HTTP %ld", (long)httpResp.statusCode];
+                if (completion) completion(nil, [NSError errorWithDomain:@"GeminiClientError" code:httpResp.statusCode userInfo:@{NSLocalizedDescriptionKey: msg}]);
                 return;
             }
-
             NSArray *candidates = dict[@"candidates"];
-            NSMutableString *replyText = [NSMutableString string];
+            NSMutableString *out = [NSMutableString string];
             if ([candidates isKindOfClass:[NSArray class]] && candidates.count > 0) {
-                NSDictionary *first = candidates.firstObject;
-                NSArray *parts = first[@"content"][@"parts"];
+                NSArray *parts = candidates.firstObject[@"content"][@"parts"];
                 if ([parts isKindOfClass:[NSArray class]]) {
                     for (NSDictionary *p in parts) {
-                        NSString *t = p[@"text"];
-                        if ([t isKindOfClass:[NSString class]]) {
-                            [replyText appendString:t];
+                        if ([p[@"text"] isKindOfClass:[NSString class]]) {
+                            [out appendString:p[@"text"]];
                         }
                     }
                 }
             }
-
-            NSString *finalText = [replyText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-            if (completion) {
-                completion(finalText.length > 0 ? finalText : @"Không có nội dung phản hồi.", nil);
-            }
+            NSString *trimmed = [out stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+            if (completion) completion(trimmed.length > 0 ? trimmed : @"Không có nội dung phản hồi.", nil);
         });
     }];
-
     [task resume];
 }
 

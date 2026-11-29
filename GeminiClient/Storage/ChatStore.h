@@ -8,6 +8,21 @@
 + (NSString *)modelName;
 + (void)setModelName:(NSString *)modelName;
 
++ (NSString *)themeMode;
++ (void)setThemeMode:(NSString *)mode;
+
++ (BOOL)autoTheme;
++ (void)setAutoTheme:(BOOL)autoTheme;
+
++ (NSString *)accentName;
++ (void)setAccentName:(NSString *)accentName;
+
++ (NSString *)chatThemeName;
++ (void)setChatThemeName:(NSString *)themeName;
+
++ (NSString *)appIconStyle;
++ (void)setAppIconStyle:(NSString *)iconStyle;
+
 + (NSMutableArray *)loadChats;
 + (void)saveChats:(NSArray *)chats;
 
