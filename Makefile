@@ -3,7 +3,7 @@ SHELL := /bin/bash
 
 IPA_OUT ?= $(CURDIR)/GeminiNative-RealDevice.ipa
 APP_NAME ?= GeminiNative
-WORK_DIR ?= /tmp/GeminiNativeV3Build
+WORK_DIR ?= /tmp/GeminiNativeV4Build
 
 ipa:
 	rm -rf "$(WORK_DIR)" "$(IPA_OUT)"
@@ -16,6 +16,7 @@ ipa:
 	  GeminiClient/App/AppDelegate.m \
 	  GeminiClient/Storage/ChatStore.m \
 	  GeminiClient/Network/GeminiClientAPI.m \
+	  GeminiClient/UI/ModelPickerViewController.m \
 	  GeminiClient/UI/AppearanceViewController.m \
 	  GeminiClient/UI/SettingsViewController.m \
 	  GeminiClient/UI/ChatViewController.m \

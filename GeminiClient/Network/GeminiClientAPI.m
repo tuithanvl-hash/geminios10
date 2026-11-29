@@ -1,10 +1,12 @@
 #import "GeminiClientAPI.h"
+#import "ChatStore.h"
 
 @implementation GeminiClientAPI
 
 + (void)sendMessages:(NSArray<NSDictionary *> *)messages
               apiKey:(NSString *)apiKey
                model:(NSString *)model
+        instructions:(NSString * _Nullable)instructions
           completion:(GeminiCompletion)completion {
     NSString *cleanKey = [apiKey stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     if (cleanKey.length == 0) {
@@ -15,7 +17,7 @@
         return;
     }
 
-    NSString *cleanModel = (model.length > 0) ? model : @"gemini-2.5-flash-lite";
+    NSString *cleanModel = (model.length > 0) ? model : @"gemini-flash-lite-latest";
     NSString *encodedModel = [cleanModel stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLPathAllowedCharacterSet]];
     NSString *encodedKey = [cleanKey stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
     NSString *urlStr = [NSString stringWithFormat:@"https://generativelanguage.googleapis.com/v1beta/models/%@:generateContent?key=%@", encodedModel, encodedKey];
@@ -25,17 +27,48 @@
     for (NSDictionary *m in messages) {
         NSString *role = [m[@"role"] isEqualToString:@"assistant"] ? @"model" : @"user";
         NSString *text = m[@"text"] ?: @"";
-        [contents addObject:@{ @"role": role, @"parts": @[ @{ @"text": text } ] }];
+        NSString *imgName = m[@"imageName"] ?: @"";
+        NSMutableArray *parts = [NSMutableArray array];
+
+        if (imgName.length > 0) {
+            NSData *imgData = [ChatStore loadImageDataForName:imgName];
+            if (imgData.length > 0) {
+                NSString *b64 = [imgData base64EncodedStringWithOptions:0];
+                [parts addObject:@{
+                    @"inline_data": @{
+                        @"mime_type": @"image/jpeg",
+                        @"data": b64
+                    }
+                }];
+            }
+        }
+        if (text.length > 0) {
+            [parts addObject:@{ @"text": text }];
+        } else if (parts.count > 0) {
+            [parts addObject:@{ @"text": @"Mô tả và phân tích hình ảnh này." }];
+        }
+
+        if (parts.count > 0) {
+            [contents addObject:@{ @"role": role, @"parts": parts }];
+        }
+    }
+
+    NSMutableDictionary *payload = [NSMutableDictionary dictionaryWithDictionary:@{ @"contents": contents }];
+    NSString *cleanInst = [instructions stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (cleanInst.length > 0 && ![cleanInst isEqualToString:@"Using the general assistant style."]) {
+        payload[@"system_instruction"] = @{
+            @"parts": @[ @{ @"text": cleanInst } ]
+        };
     }
 
     NSError *jsonErr = nil;
-    NSData *bodyData = [NSJSONSerialization dataWithJSONObject:@{ @"contents": contents } options:0 error:&jsonErr];
+    NSData *bodyData = [NSJSONSerialization dataWithJSONObject:payload options:0 error:&jsonErr];
     if (!bodyData) {
         if (completion) completion(nil, jsonErr);
         return;
     }
 
-    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:45.0];
+    NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:60.0];
     [req setHTTPMethod:@"POST"];
     [req setValue:@"application/json; charset=utf-8" forHTTPHeaderField:@"Content-Type"];
     [req setHTTPBody:bodyData];

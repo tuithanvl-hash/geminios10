@@ -1,14 +1,15 @@
 #import "ChatStore.h"
 
-static NSString * const kApiKeyPref = @"gemini_v3_api_key";
-static NSString * const kModelPref = @"gemini_v3_model";
-static NSString * const kThemeModePref = @"gemini_v3_theme_mode";
-static NSString * const kAutoThemePref = @"gemini_v3_auto_theme";
-static NSString * const kAccentPref = @"gemini_v3_accent";
-static NSString * const kChatThemePref = @"gemini_v3_chat_theme";
-static NSString * const kIconStylePref = @"gemini_v3_icon_style";
-static NSString * const kChatsPref = @"gemini_v3_chats";
-static NSString * const kActiveIdPref = @"gemini_v3_active_id";
+static NSString * const kApiKeyPref = @"gemini_v4_api_key";
+static NSString * const kModelPref = @"gemini_v4_model";
+static NSString * const kInstructionsPref = @"gemini_v4_instructions";
+static NSString * const kThemeModePref = @"gemini_v4_theme_mode";
+static NSString * const kAutoThemePref = @"gemini_v4_auto_theme";
+static NSString * const kAccentPref = @"gemini_v4_accent";
+static NSString * const kChatThemePref = @"gemini_v4_chat_theme";
+static NSString * const kIconStylePref = @"gemini_v4_icon_style";
+static NSString * const kChatsPref = @"gemini_v4_chats";
+static NSString * const kActiveIdPref = @"gemini_v4_active_id";
 
 @implementation ChatStore
 
@@ -28,11 +29,21 @@ static NSString * const kActiveIdPref = @"gemini_v3_active_id";
 
 + (NSString *)modelName {
     NSString *m = [[self ud] stringForKey:kModelPref];
-    return (m.length > 0) ? m : @"gemini-2.5-flash-lite";
+    return (m.length > 0) ? m : @"gemini-flash-lite-latest";
 }
 
 + (void)setModelName:(NSString *)modelName {
-    [[self ud] setObject:(modelName.length > 0 ? modelName : @"gemini-2.5-flash-lite") forKey:kModelPref];
+    [[self ud] setObject:(modelName.length > 0 ? modelName : @"gemini-flash-lite-latest") forKey:kModelPref];
+    [[self ud] synchronize];
+}
+
++ (NSString *)chatInstructions {
+    return [[self ud] stringForKey:kInstructionsPref] ?: @"Using the general assistant style.";
+}
+
++ (void)setChatInstructions:(NSString *)instructions {
+    NSString *clean = [instructions stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    [[self ud] setObject:(clean.length > 0 ? clean : @"Using the general assistant style.") forKey:kInstructionsPref];
     [[self ud] synchronize];
 }
 
@@ -122,6 +133,30 @@ static NSString * const kActiveIdPref = @"gemini_v3_active_id";
         @"title": @"Trò chuyện mới",
         @"messages": [NSMutableArray array]
     } mutableCopy];
+}
+
++ (NSString *)imagesDirPath {
+    NSArray *paths = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES);
+    NSString *docDir = paths.firstObject ?: NSTemporaryDirectory();
+    NSString *dir = [docDir stringByAppendingPathComponent:@"GeminiImages"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    return dir;
+}
+
++ (NSString *)savePickedImageData:(NSData *)imageData {
+    if (!imageData || imageData.length == 0) return nil;
+    NSString *fname = [NSString stringWithFormat:@"img_%ld_%u.jpg", (long)[[NSDate date] timeIntervalSince1970], arc4random_uniform(90000) + 10000];
+    NSString *full = [[self imagesDirPath] stringByAppendingPathComponent:fname];
+    if ([imageData writeToFile:full atomically:YES]) {
+        return fname;
+    }
+    return nil;
+}
+
++ (NSData *)loadImageDataForName:(NSString *)fileName {
+    if (fileName.length == 0) return nil;
+    NSString *full = [[self imagesDirPath] stringByAppendingPathComponent:fileName];
+    return [NSData dataWithContentsOfFile:full];
 }
 
 @end

@@ -8,6 +8,9 @@
 + (NSString *)modelName;
 + (void)setModelName:(NSString *)modelName;
 
++ (NSString *)chatInstructions;
++ (void)setChatInstructions:(NSString *)instructions;
+
 + (NSString *)themeMode;
 + (void)setThemeMode:(NSString *)mode;
 
@@ -30,5 +33,8 @@
 + (void)setActiveChatId:(NSString *)chatId;
 
 + (NSMutableDictionary *)createNewChat;
+
++ (NSString *)savePickedImageData:(NSData *)imageData;
++ (NSData *)loadImageDataForName:(NSString *)fileName;
 
 @end

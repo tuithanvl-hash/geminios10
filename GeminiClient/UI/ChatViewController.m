@@ -2,12 +2,15 @@
 #import "ChatStore.h"
 #import "GeminiClientAPI.h"
 #import "SettingsViewController.h"
+#import "ModelPickerViewController.h"
 
-@interface ChatViewController () <UITableViewDataSource, UITableViewDelegate, UITextViewDelegate, UITextFieldDelegate, SettingsViewControllerDelegate>
+@interface ChatViewController () <UITableViewDataSource, UITableViewDelegate, UITextViewDelegate, UITextFieldDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate, SettingsViewControllerDelegate, ModelPickerViewControllerDelegate>
 
 @property (nonatomic, strong) NSMutableArray *chats;
 @property (nonatomic, copy) NSString *activeChatId;
 @property (nonatomic, strong) NSString *searchQuery;
+@property (nonatomic, strong) NSString *pendingImageName;
+@property (nonatomic, strong) UIImage *pendingImage;
 
 @property (nonatomic, strong) UIView *bgPatternView;
 @property (nonatomic, strong) UIButton *menuBtn;
@@ -18,6 +21,10 @@
 @property (nonatomic, strong) UITableView *chatTableView;
 
 @property (nonatomic, strong) UIView *composerCard;
+@property (nonatomic, strong) UIView *attachmentBar;
+@property (nonatomic, strong) UIImageView *attachmentThumbView;
+@property (nonatomic, strong) UILabel *attachmentNameLbl;
+@property (nonatomic, strong) UIButton *removeAttachmentBtn;
 @property (nonatomic, strong) UITextView *promptView;
 @property (nonatomic, strong) UILabel *placeholderLbl;
 @property (nonatomic, strong) UIButton *plusBtn;
@@ -129,6 +136,30 @@
     self.composerCard.layer.borderWidth = 1.0;
     [self.view addSubview:self.composerCard];
 
+    self.attachmentBar = [[UIView alloc] initWithFrame:CGRectZero];
+    self.attachmentBar.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+    self.attachmentBar.layer.cornerRadius = 12.0;
+    self.attachmentBar.hidden = YES;
+    [self.composerCard addSubview:self.attachmentBar];
+
+    self.attachmentThumbView = [[UIImageView alloc] initWithFrame:CGRectZero];
+    self.attachmentThumbView.contentMode = UIViewContentModeScaleAspectFill;
+    self.attachmentThumbView.layer.cornerRadius = 8.0;
+    self.attachmentThumbView.clipsToBounds = YES;
+    [self.attachmentBar addSubview:self.attachmentThumbView];
+
+    self.attachmentNameLbl = [[UILabel alloc] initWithFrame:CGRectZero];
+    self.attachmentNameLbl.text = @"Ảnh đính kèm";
+    self.attachmentNameLbl.textColor = [UIColor whiteColor];
+    self.attachmentNameLbl.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    [self.attachmentBar addSubview:self.attachmentNameLbl];
+
+    self.removeAttachmentBtn = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.removeAttachmentBtn setTitle:@"✕" forState:UIControlStateNormal];
+    [self.removeAttachmentBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [self.removeAttachmentBtn addTarget:self action:@selector(clearAttachment) forControlEvents:UIControlEventTouchUpInside];
+    [self.attachmentBar addSubview:self.removeAttachmentBtn];
+
     self.promptView = [[UITextView alloc] initWithFrame:CGRectZero];
     self.promptView.font = [UIFont systemFontOfSize:16];
     self.promptView.backgroundColor = [UIColor clearColor];
@@ -145,13 +176,13 @@
     self.plusBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     [self.plusBtn setTitle:@"+" forState:UIControlStateNormal];
     self.plusBtn.titleLabel.font = [UIFont systemFontOfSize:22 weight:UIFontWeightLight];
-    [self.plusBtn addTarget:self action:@selector(openSettingsTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.plusBtn addTarget:self action:@selector(plusMenuTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.composerCard addSubview:self.plusBtn];
 
     self.modelPillBtn = [UIButton buttonWithType:UIButtonTypeSystem];
     self.modelPillBtn.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
     self.modelPillBtn.layer.cornerRadius = 15.0;
-    [self.modelPillBtn addTarget:self action:@selector(cycleModelTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.modelPillBtn addTarget:self action:@selector(openModelSheetTapped) forControlEvents:UIControlEventTouchUpInside];
     [self.composerCard addSubview:self.modelPillBtn];
 
     self.micBtn = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -316,7 +347,7 @@
     self.settingsRowBtn.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.16].CGColor;
 
     NSString *m = [ChatStore modelName];
-    NSString *shortM = [m containsString:@"lite"] ? @"FlashLite ⌄" : ([m containsString:@"3"] ? @"Flash3 ⌄" : @"Flash ⌄");
+    NSString *shortM = [m containsString:@"lite"] ? @"FlashLite ⌄" : ([m containsString:@"3.8"] ? @"3.8 Flash ⌄" : @"Flash ⌄");
     [self.modelPillBtn setTitle:shortM forState:UIControlStateNormal];
     self.sendPillBtn.tintColor = accent;
 }
@@ -330,20 +361,31 @@
     self.menuBtn.frame = CGRectMake(16, topPad, 44, 44);
     self.composeBtn.frame = CGRectMake(w - 60, topPad, 44, 44);
 
+    BOOL hasAtt = (self.pendingImage != nil);
+    CGFloat attH = hasAtt ? 50.0 : 0.0;
+    CGFloat attTop = hasAtt ? 10.0 : 0.0;
+
     CGFloat cardW = w - 28.0;
     CGSize fit = [self.promptView sizeThatFits:CGSizeMake(cardW - 28.0, 72.0)];
     CGFloat textH = MIN(72.0, MAX(32.0, ceil(fit.height)));
-    CGFloat cardH = textH + 54.0;
+    CGFloat cardH = attTop + attH + textH + 54.0;
     CGFloat bottomY = h - self.keyboardOverlap - 12.0;
     CGFloat cardY = bottomY - cardH;
 
     self.composerCard.frame = CGRectMake(14, cardY, cardW, cardH);
-    self.promptView.frame = CGRectMake(14, 10, cardW - 28, textH);
-    self.placeholderLbl.frame = CGRectMake(16, 13, cardW - 36, 22);
+    self.attachmentBar.hidden = !hasAtt;
+    self.attachmentBar.frame = CGRectMake(12, attTop, cardW - 24, attH);
+    self.attachmentThumbView.frame = CGRectMake(6, 5, 40, 40);
+    self.attachmentNameLbl.frame = CGRectMake(54, 14, cardW - 108, 22);
+    self.removeAttachmentBtn.frame = CGRectMake(cardW - 60, 8, 32, 34);
+
+    CGFloat promptY = attTop + attH + 8.0;
+    self.promptView.frame = CGRectMake(14, promptY, cardW - 28, textH);
+    self.placeholderLbl.frame = CGRectMake(16, promptY + 3, cardW - 36, 22);
 
     CGFloat rowY = cardH - 42.0;
     self.plusBtn.frame = CGRectMake(12, rowY, 34, 34);
-    self.modelPillBtn.frame = CGRectMake(50, rowY + 2, 102, 30);
+    self.modelPillBtn.frame = CGRectMake(50, rowY + 2, 108, 30);
     self.sendPillBtn.frame = CGRectMake(cardW - 46, rowY, 34, 34);
     self.micBtn.frame = CGRectMake(cardW - 84, rowY, 34, 34);
 
@@ -489,10 +531,65 @@
     [self.promptView becomeFirstResponder];
 }
 
-- (void)cycleModelTapped {
-    NSArray *models = @[@"gemini-2.5-flash-lite", @"gemini-2.5-flash", @"gemini-3-flash-preview"];
-    NSInteger idx = ([models indexOfObject:[ChatStore modelName]] + 1) % models.count;
-    [ChatStore setModelName:models[idx]];
+- (void)plusMenuTapped {
+    UIAlertController *ac = [UIAlertController alertControllerWithTitle:nil message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Chọn ảnh từ thư viện" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        [self presentImagePickerSource:UIImagePickerControllerSourceTypePhotoLibrary];
+    }]];
+    if ([UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypeCamera]) {
+        [ac addAction:[UIAlertAction actionWithTitle:@"Chụp ảnh" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+            [self presentImagePickerSource:UIImagePickerControllerSourceTypeCamera];
+        }]];
+    }
+    [ac addAction:[UIAlertAction actionWithTitle:@"Cài đặt API & Giao diện" style:UIAlertActionStyleDefault handler:^(UIAlertAction * _Nonnull action) {
+        [self openSettingsTapped];
+    }]];
+    [ac addAction:[UIAlertAction actionWithTitle:@"Huỷ" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:ac animated:YES completion:nil];
+}
+
+- (void)presentImagePickerSource:(UIImagePickerControllerSourceType)source {
+    UIImagePickerController *picker = [[UIImagePickerController alloc] init];
+    picker.sourceType = source;
+    picker.delegate = self;
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+- (void)imagePickerController:(UIImagePickerController *)picker didFinishPickingMediaWithInfo:(NSDictionary<UIImagePickerControllerInfoKey,id> *)info {
+    UIImage *img = info[UIImagePickerControllerEditedImage] ?: info[UIImagePickerControllerOriginalImage];
+    if (img) {
+        NSData *jpg = UIImageJPEGRepresentation(img, 0.80);
+        NSString *savedName = [ChatStore savePickedImageData:jpg];
+        self.pendingImage = img;
+        self.pendingImageName = savedName;
+        self.attachmentThumbView.image = img;
+        self.attachmentNameLbl.text = savedName ?: @"Ảnh đính kèm";
+        [self layoutAll];
+    }
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)imagePickerControllerDidCancel:(UIImagePickerController *)picker {
+    [picker dismissViewControllerAnimated:YES completion:nil];
+}
+
+- (void)clearAttachment {
+    self.pendingImage = nil;
+    self.pendingImageName = nil;
+    self.attachmentThumbView.image = nil;
+    [self layoutAll];
+}
+
+- (void)openModelSheetTapped {
+    ModelPickerViewController *mvc = [[ModelPickerViewController alloc] init];
+    mvc.delegate = self;
+    mvc.sheetMode = YES;
+    mvc.modalPresentationStyle = UIModalPresentationOverCurrentContext;
+    mvc.modalTransitionStyle = UIModalTransitionStyleCrossDissolve;
+    [self presentViewController:mvc animated:YES completion:nil];
+}
+
+- (void)modelPickerDidFinish:(ModelPickerViewController *)vc {
     [self applyVisualTheme];
 }
 
@@ -526,7 +623,8 @@
 - (void)sendTapped {
     if (self.sending) return;
     NSString *text = [self.promptView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (text.length == 0) return;
+    BOOL hasImg = (self.pendingImageName.length > 0);
+    if (text.length == 0 && !hasImg) return;
 
     NSString *key = [ChatStore apiKey];
     if (key.length == 0) {
@@ -536,13 +634,25 @@
 
     NSMutableDictionary *chat = [self currentChat];
     NSMutableArray *msgs = chat[@"messages"];
-    [msgs addObject:@{ @"role": @"user", @"text": text }];
+    NSMutableDictionary *userMsg = [@{
+        @"role": @"user",
+        @"text": text ?: @""
+    } mutableCopy];
+    if (hasImg) {
+        userMsg[@"imageName"] = self.pendingImageName;
+    }
+    [msgs addObject:userMsg];
+
+    NSString *titleSeed = text.length > 0 ? text : @"Ảnh đính kèm";
     if ([chat[@"title"] isEqualToString:@"Trò chuyện mới"]) {
-        chat[@"title"] = text.length > 30 ? [[text substringToIndex:30] stringByAppendingString:@"..."] : text;
+        chat[@"title"] = titleSeed.length > 30 ? [[titleSeed substringToIndex:30] stringByAppendingString:@"..."] : titleSeed;
     }
 
     self.promptView.text = @"";
     self.placeholderLbl.hidden = NO;
+    self.pendingImage = nil;
+    self.pendingImageName = nil;
+    self.attachmentThumbView.image = nil;
     self.sending = YES;
     self.sendPillBtn.enabled = NO;
     [ChatStore saveChats:self.chats];
@@ -553,6 +663,7 @@
     [GeminiClientAPI sendMessages:msgs
                            apiKey:key
                             model:[ChatStore modelName]
+                     instructions:[ChatStore chatInstructions]
                        completion:^(NSString * _Nullable reply, NSError * _Nullable error) {
         __strong typeof(weakSelf) strongSelf = weakSelf;
         if (!strongSelf) return;
@@ -598,12 +709,18 @@
     NSArray *msgs = [self currentChat][@"messages"];
     NSDictionary *m = msgs[indexPath.row];
     NSString *text = m[@"text"] ?: @"";
+    BOOL hasImg = ([m[@"imageName"] length] > 0);
+    CGFloat imgH = hasImg ? 156.0 : 0.0;
     CGFloat maxW = CGRectGetWidth(tableView.bounds) * 0.78 - 24.0;
-    CGRect rect = [text boundingRectWithSize:CGSizeMake(maxW, CGFLOAT_MAX)
-                                    options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
-                                 attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:15]}
-                                    context:nil];
-    return MAX(46.0, ceil(rect.size.height) + 22.0);
+    CGFloat textH = 0.0;
+    if (text.length > 0) {
+        CGRect rect = [text boundingRectWithSize:CGSizeMake(maxW, CGFLOAT_MAX)
+                                        options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                     attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:15]}
+                                        context:nil];
+        textH = ceil(rect.size.height) + 14.0;
+    }
+    return MAX(46.0, imgH + textH + 14.0);
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -622,44 +739,90 @@
         return cell;
     }
 
-    static NSString *cid = @"ChatMsgCell";
+    static NSString *cid = @"ChatMsgCellV4";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cid];
-    UILabel *bubble = nil;
+    UIView *bubbleBox = nil;
+    UIImageView *imgView = nil;
+    UILabel *txtLbl = nil;
+
     if (!cell) {
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cid];
         cell.backgroundColor = [UIColor clearColor];
         cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        bubble = [[UILabel alloc] initWithFrame:CGRectZero];
-        bubble.tag = 9901;
-        bubble.numberOfLines = 0;
-        bubble.font = [UIFont systemFontOfSize:15];
-        bubble.layer.cornerRadius = 15.0;
-        bubble.layer.masksToBounds = YES;
-        [cell.contentView addSubview:bubble];
+
+        bubbleBox = [[UIView alloc] initWithFrame:CGRectZero];
+        bubbleBox.tag = 9901;
+        bubbleBox.layer.cornerRadius = 15.0;
+        bubbleBox.layer.masksToBounds = YES;
+        [cell.contentView addSubview:bubbleBox];
+
+        imgView = [[UIImageView alloc] initWithFrame:CGRectZero];
+        imgView.tag = 9902;
+        imgView.contentMode = UIViewContentModeScaleAspectFill;
+        imgView.layer.cornerRadius = 11.0;
+        imgView.clipsToBounds = YES;
+        [bubbleBox addSubview:imgView];
+
+        txtLbl = [[UILabel alloc] initWithFrame:CGRectZero];
+        txtLbl.tag = 9903;
+        txtLbl.numberOfLines = 0;
+        txtLbl.font = [UIFont systemFontOfSize:15];
+        txtLbl.textColor = [UIColor whiteColor];
+        [bubbleBox addSubview:txtLbl];
     } else {
-        bubble = [cell.contentView viewWithTag:9901];
+        bubbleBox = [cell.contentView viewWithTag:9901];
+        imgView = [bubbleBox viewWithTag:9902];
+        txtLbl = [bubbleBox viewWithTag:9903];
     }
 
     NSArray *msgs = [self currentChat][@"messages"];
     NSDictionary *m = msgs[indexPath.row];
     BOOL isUser = [m[@"role"] isEqualToString:@"user"];
     NSString *text = m[@"text"] ?: @"";
+    NSString *imgName = m[@"imageName"] ?: @"";
+    NSData *imgData = imgName.length > 0 ? [ChatStore loadImageDataForName:imgName] : nil;
+    UIImage *msgImg = imgData ? [UIImage imageWithData:imgData] : nil;
 
     CGFloat rowW = CGRectGetWidth(tableView.bounds);
     CGFloat maxBubbleW = rowW * 0.78;
-    CGSize sz = [text boundingRectWithSize:CGSizeMake(maxBubbleW - 24.0, CGFLOAT_MAX)
-                                  options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
-                               attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:15]}
-                                  context:nil].size;
+    CGFloat innerW = maxBubbleW - 20.0;
 
-    CGFloat bw = MIN(maxBubbleW, MAX(44.0, ceil(sz.width) + 24.0));
-    CGFloat bh = ceil(sz.height) + 14.0;
-    CGFloat bx = isUser ? (rowW - bw - 14.0) : 14.0;
-    bubble.frame = CGRectMake(bx, 4.0, bw, bh);
-    bubble.text = text;
-    bubble.backgroundColor = isUser ? [UIColor colorWithRed:0.18 green:0.78 blue:0.48 alpha:1.0]
-                                    : [UIColor colorWithRed:0.08 green:0.22 blue:0.20 alpha:0.95];
-    bubble.textColor = [UIColor whiteColor];
+    CGFloat curY = 8.0;
+    CGFloat boxW = 44.0;
+    if (msgImg) {
+        imgView.hidden = NO;
+        imgView.image = msgImg;
+        CGFloat iw = MIN(180.0, innerW);
+        CGFloat ih = 140.0;
+        imgView.frame = CGRectMake(10.0, curY, iw, ih);
+        curY += ih + 8.0;
+        boxW = MAX(boxW, iw + 20.0);
+    } else {
+        imgView.hidden = YES;
+        imgView.image = nil;
+    }
+
+    if (text.length > 0) {
+        txtLbl.hidden = NO;
+        txtLbl.text = text;
+        CGSize sz = [text boundingRectWithSize:CGSizeMake(innerW, CGFLOAT_MAX)
+                                      options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                   attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:15]}
+                                      context:nil].size;
+        CGFloat tw = MIN(innerW, MAX(24.0, ceil(sz.width)));
+        CGFloat th = ceil(sz.height);
+        txtLbl.frame = CGRectMake(10.0, curY, tw, th);
+        curY += th + 8.0;
+        boxW = MAX(boxW, tw + 20.0);
+    } else {
+        txtLbl.hidden = YES;
+        txtLbl.text = @"";
+    }
+
+    CGFloat bx = isUser ? (rowW - boxW - 14.0) : 14.0;
+    bubbleBox.frame = CGRectMake(bx, 4.0, boxW, MAX(34.0, curY));
+    bubbleBox.backgroundColor = isUser ? [UIColor colorWithRed:0.18 green:0.78 blue:0.48 alpha:1.0]
+                                     : [UIColor colorWithRed:0.08 green:0.22 blue:0.20 alpha:0.95];
     return cell;
 }
 
